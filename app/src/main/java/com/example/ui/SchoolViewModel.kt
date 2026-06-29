@@ -354,22 +354,120 @@ class SchoolViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun getMaxMarksForGrade(gradeLevel: String): Double {
-        val clean = gradeLevel.uppercase().trim()
+    fun isCategoryA(gradeLevel: String): Boolean {
+        val clean = gradeLevel.trim().uppercase()
+        return clean in listOf("BABY", "MIDDLE", "RECEPTION", "GRADE 1", "GRADE 2", "GRADE 3") ||
+               clean.startsWith("BABY") || clean.startsWith("MIDDLE") || clean.startsWith("RECEPTION") ||
+               clean == "GRADE 1" || clean == "GRADE 2" || clean == "GRADE 3"
+    }
+
+    fun isCategoryB(gradeLevel: String): Boolean {
+        val clean = gradeLevel.trim().uppercase()
+        return clean in listOf("GRADE 4", "GRADE 5", "GRADE 6") ||
+               clean == "GRADE 4" || clean == "GRADE 5" || clean == "GRADE 6"
+    }
+
+    fun isCategoryC(gradeLevel: String): Boolean {
+        val clean = gradeLevel.trim().uppercase()
+        return clean in listOf("FORM 1", "FORM 2", "GRADE 10", "GRADE 11", "GRADE 12") ||
+               clean.startsWith("FORM") || clean == "GRADE 10" || clean == "GRADE 11" || clean == "GRADE 12"
+    }
+
+    data class SubjectSpec(val maxRawMarks: Double, val factor: Double)
+
+    fun getSubjectSpec(subjectName: String): SubjectSpec {
+        val clean = subjectName.trim().uppercase()
         return when {
-            clean == "ECE" || clean.contains("EARLY") || clean.contains("KINDERGARTEN") -> 100.0
-            clean.startsWith("FORM") -> 100.0
-            clean.startsWith("GRADE") -> {
-                val suffix = clean.substringAfter("GRADE").trim()
-                val num = suffix.takeWhile { it.isDigit() }.toIntOrNull()
-                if (num != null) {
-                    if (num in 4..7) 150.0 else 100.0
-                } else {
-                    100.0
+            clean.contains("ENG") || clean.contains("ENGLISH") || clean.contains("LITERATURE") -> SubjectSpec(60.0, 2.5)
+            clean.contains("MATH") || clean.contains("MATHEMATICS") || clean.contains("ARITHMETIC") -> SubjectSpec(60.0, 2.5)
+            clean.contains("I.SCIE") || clean.contains("INTEGRATED SCIENCE") || clean.contains("SCIENCE") || clean.contains("PHYSICS") || clean.contains("CHEMISTRY") || clean.contains("BIOLOGY") -> SubjectSpec(50.0, 3.0)
+            clean.contains("SS") || clean.contains("SOCIAL") || clean.contains("HISTORY") || clean.contains("GEOGRAPHY") || clean.contains("CIVIC") -> SubjectSpec(60.0, 2.5)
+            clean.contains("CTS") || clean.contains("CREATIVE") || clean.contains("TECHNOLOGY") || clean.contains("COMPUTER") || clean.contains("ICT") -> SubjectSpec(60.0, 2.5)
+            clean.contains("ZL") || clean.contains("ZAMBIAN") || clean.contains("BEMBA") || clean.contains("NYANJA") || clean.contains("TONGA") || clean.contains("LOZI") -> SubjectSpec(50.0, 3.0)
+            clean.contains("SP1") || clean.contains("SPECIAL PAPER 1") || clean.contains("SPECIAL 1") -> SubjectSpec(50.0, 3.0)
+            clean.contains("SP2") || clean.contains("SPECIAL PAPER 2") || clean.contains("SPECIAL 2") -> SubjectSpec(50.0, 3.0)
+            else -> SubjectSpec(100.0, 1.0)
+        }
+    }
+
+    fun getMaxRawMarksForSubject(gradeLevel: String, subjectName: String): Double {
+        return if (isCategoryB(gradeLevel)) {
+            getSubjectSpec(subjectName).maxRawMarks
+        } else {
+            100.0
+        }
+    }
+
+    fun getMaxMarksForSubject(gradeLevel: String, subjectName: String): Double {
+        return if (isCategoryB(gradeLevel)) {
+            150.0
+        } else {
+            100.0
+        }
+    }
+
+    data class ResolvedGrade(
+        val letter: String,
+        val classification: String,
+        val gpaPoints: Double
+    )
+
+    fun resolveGradeAndClassification(gradeLevel: String, subjectName: String, marksObtained: Double): ResolvedGrade {
+        if (marksObtained < 0.0) {
+            return ResolvedGrade("X", "ABSENT", 9.0)
+        }
+
+        return when {
+            isCategoryA(gradeLevel) -> {
+                val maxMarks = getMaxMarksForSubject(gradeLevel, subjectName)
+                val pct = if (maxMarks > 0.0) (marksObtained / maxMarks) * 100.0 else 0.0
+                when {
+                    pct >= 75.0 -> ResolvedGrade("1", "Distinction", 1.0)
+                    pct >= 70.0 -> ResolvedGrade("2", "Distinction", 2.0)
+                    pct >= 65.0 -> ResolvedGrade("3", "Merit", 3.0)
+                    pct >= 60.0 -> ResolvedGrade("4", "Merit", 4.0)
+                    pct >= 55.0 -> ResolvedGrade("5", "Credit", 5.0)
+                    pct >= 50.0 -> ResolvedGrade("6", "Credit", 6.0)
+                    pct >= 45.0 -> ResolvedGrade("7", "Satisfactory", 7.0)
+                    pct >= 40.0 -> ResolvedGrade("8", "Pass", 8.0)
+                    else -> ResolvedGrade("9", "Fail", 9.0)
                 }
             }
-            else -> 100.0
+            isCategoryB(gradeLevel) -> {
+                val spec = getSubjectSpec(subjectName)
+                val scaledMark = if (marksObtained <= spec.maxRawMarks) {
+                    marksObtained * spec.factor
+                } else {
+                    marksObtained
+                }
+                when {
+                    scaledMark >= 112.0 -> ResolvedGrade("ONE", "EXCELLENT", 1.0)
+                    scaledMark >= 90.0 -> ResolvedGrade("TWO", "VERY GOOD", 2.0)
+                    scaledMark >= 75.0 -> ResolvedGrade("THREE", "GOOD", 3.0)
+                    scaledMark >= 40.0 -> ResolvedGrade("FOUR", "AVERAGE", 4.0)
+                    else -> ResolvedGrade("F", "BELOW AVERAGE", 9.0)
+                }
+            }
+            else -> {
+                val maxMarks = getMaxMarksForSubject(gradeLevel, subjectName)
+                val pct = if (maxMarks > 0.0) (marksObtained / maxMarks) * 100.0 else 0.0
+                when {
+                    pct >= 75.0 -> ResolvedGrade("1", "DISTINCTION", 1.0)
+                    pct >= 70.0 -> ResolvedGrade("2", "DISTINCTION", 2.0)
+                    pct >= 65.0 -> ResolvedGrade("3", "MERIT", 3.0)
+                    pct >= 60.0 -> ResolvedGrade("4", "MERIT", 4.0)
+                    pct >= 55.0 -> ResolvedGrade("5", "CREDIT", 5.0)
+                    pct >= 50.0 -> ResolvedGrade("6", "CREDIT", 6.0)
+                    pct >= 45.0 -> ResolvedGrade("7", "SATISFACTORY", 7.0)
+                    pct >= 40.0 -> ResolvedGrade("8", "SATISFACTORY", 8.0)
+                    else -> ResolvedGrade("9", "UNSATISFACTORILY", 9.0)
+                }
+            }
         }
+    }
+
+    fun getMaxMarksForGrade(gradeLevel: String): Double {
+        return if (isCategoryB(gradeLevel)) 150.0 else 100.0
     }
 
     fun sendSMSNotification(student: Student, examName: String) {
@@ -426,7 +524,6 @@ class SchoolViewModel(application: Application) : AndroidViewModel(application) 
                 sb.append("===================================================================================================\n")
                 
                 val studentGrades = grades.filter { it.studentId == performance.student.id }
-                val maxMarksForStudent = getMaxMarksForGrade(performance.student.gradeLevel)
                 
                 var sn = 1
                 for (sub in subjects) {
@@ -434,14 +531,20 @@ class SchoolViewModel(application: Application) : AndroidViewModel(application) 
                     val midtermGrade = studentGrades.find { it.subjectId == sub.id && it.examName.lowercase() == "midterm" }
                     val endOfTermGrade = studentGrades.find { it.subjectId == sub.id && (it.examName.lowercase() == "final" || it.examName.lowercase() == "end of term" || it.examName.lowercase() == "final exam") }
                     
-                    val test1Str = test1Grade?.marksObtained?.toInt()?.toString() ?: "-"
-                    val midtermStr = midtermGrade?.marksObtained?.toInt()?.toString() ?: "-"
-                    val endOfTermStr = endOfTermGrade?.marksObtained?.toInt()?.toString() ?: "-"
+                    val test1Str = if (test1Grade != null) {
+                        if (test1Grade.marksObtained < 0.0) "X" else test1Grade.marksObtained.toInt().toString()
+                    } else "-"
+                    val midtermStr = if (midtermGrade != null) {
+                        if (midtermGrade.marksObtained < 0.0) "X" else midtermGrade.marksObtained.toInt().toString()
+                    } else "-"
+                    val endOfTermStr = if (endOfTermGrade != null) {
+                        if (endOfTermGrade.marksObtained < 0.0) "X" else endOfTermGrade.marksObtained.toInt().toString()
+                    } else "-"
                     
                     val latestGrade = endOfTermGrade ?: midtermGrade ?: test1Grade
-                    val pct = if (latestGrade != null && maxMarksForStudent > 0) (latestGrade.marksObtained / maxMarksForStudent) * 100.0 else 0.0
-                    val matchingScale = scales.find { pct >= it.minPercentage && pct <= it.maxPercentage }
-                    val letterGradeValue = if (latestGrade != null) (matchingScale?.letter ?: "9") else "-"
+                    val letterGradeValue = if (latestGrade != null) {
+                        resolveGradeAndClassification(performance.student.gradeLevel, sub.name, latestGrade.marksObtained).letter
+                    } else "-"
                     
                     sb.append(java.lang.String.format("%-4d   %-25s   %-14s   %-14s   %-14s   %-6s\n",
                         sn++,
@@ -794,7 +897,6 @@ class SchoolViewModel(application: Application) : AndroidViewModel(application) 
             it.studentId == student.id && (examFilter == "All Exams" || it.examName.lowercase() == examFilter.lowercase())
         }
         val currentSubjects = subjects.value
-        val currentScales = gradingScales.value
 
         var totalObtained = 0.0
         var totalMax = 0.0
@@ -802,31 +904,54 @@ class SchoolViewModel(application: Application) : AndroidViewModel(application) 
         var gpaSum = 0.0
         var gradedCount = 0
 
-        val maxMarksForStudent = getMaxMarksForGrade(student.gradeLevel)
-
         for (grade in studentGrades) {
             val sub = currentSubjects.find { it.id == grade.subjectId } ?: continue
-            totalObtained += grade.marksObtained
-            totalMax += maxMarksForStudent
+
+            // If the student is marked as ABSENT (marksObtained < 0.0)
+            if (grade.marksObtained < 0.0) {
+                totalMax += getMaxMarksForSubject(student.gradeLevel, sub.name)
+                gradedCount++
+                gpaSum += 9.0 // GPA penalty for absence
+                continue
+            }
+
+            val maxRaw = getMaxRawMarksForSubject(student.gradeLevel, sub.name)
+            val maxScaled = getMaxMarksForSubject(student.gradeLevel, sub.name)
+            
+            val spec = getSubjectSpec(sub.name)
+            val scaledMark = if (isCategoryB(student.gradeLevel) && grade.marksObtained <= maxRaw) {
+                grade.marksObtained * spec.factor
+            } else {
+                grade.marksObtained
+            }
+
+            totalObtained += scaledMark
+            totalMax += maxScaled
             gradedCount++
 
-            val passPct = if (sub.maxMarks > 0) sub.passingMarks / sub.maxMarks else 0.40
-            val passingMarksForStudent = passPct * maxMarksForStudent
-            if (grade.marksObtained >= passingMarksForStudent) {
+            val isPass = if (isCategoryB(student.gradeLevel)) {
+                scaledMark >= 40.0
+            } else {
+                val pct = if (maxScaled > 0) (scaledMark / maxScaled) * 100.0 else 0.0
+                pct >= 40.0
+            }
+            if (isPass) {
                 passCount++
             }
 
-            // Calculate percentage for this single sub to estimate single subject GPA points
-            val pct = if (maxMarksForStudent > 0) (grade.marksObtained / maxMarksForStudent) * 100.0 else 0.0
-            val matchingScale = currentScales.find { pct >= it.minPercentage && pct <= it.maxPercentage }
-            gpaSum += matchingScale?.gpaPoints ?: 0.0
+            val resolved = resolveGradeAndClassification(student.gradeLevel, sub.name, grade.marksObtained)
+            gpaSum += resolved.gpaPoints
         }
 
         val avgPercentage = if (totalMax > 0) (totalObtained / totalMax) * 100.0 else 0.0
         
         // Final overall letter grade matching overall percentage
-        val finalScale = currentScales.find { avgPercentage >= it.minPercentage && avgPercentage <= it.maxPercentage }
-        val overallLetter = finalScale?.letter ?: "F"
+        val resolvedOverall = resolveGradeAndClassification(
+            student.gradeLevel, 
+            "OVERALL_AVERAGE", 
+            if (totalMax > 0.0) (totalObtained / totalMax) * getMaxMarksForSubject(student.gradeLevel, "OVERALL") else 0.0
+        )
+        val overallLetter = resolvedOverall.letter
         val overallGpa = if (gradedCount > 0) gpaSum / gradedCount else 0.0
 
         return StudentPerformance(

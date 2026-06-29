@@ -95,8 +95,19 @@ class SchoolRepository(private val dao: SchoolDao) {
                 employeeId = "T-2026-009",
                 username = "mulenga",
                 password = "123",
-                assignedGrade = "Grade 11",
+                assignedGrade = "Grade 5",
                 email = "joyce.mulenga@school.zm",
+                isEmailVerified = true
+            ))
+
+            dao.insertTeacher(Teacher(
+                schoolId = schoolId,
+                name = "Mrs. Mary Tembo",
+                employeeId = "T-2026-012",
+                username = "tembo",
+                password = "123",
+                assignedGrade = "Grade 1",
+                email = "mary.tembo@school.zm",
                 isEmailVerified = true
             ))
 
@@ -104,8 +115,8 @@ class SchoolRepository(private val dao: SchoolDao) {
             val studentIds = mutableListOf<Long>()
             studentIds.add(dao.insertStudent(Student(rollNumber = "RMS1001", name = "Emma Watson", gradeLevel = "Grade 10", parentEmail = "emma.watson@parent.com", parentPhone = "+260 977 123456", schoolId = schoolId)))
             studentIds.add(dao.insertStudent(Student(rollNumber = "RMS1002", name = "Liam Neeson", gradeLevel = "Grade 10", parentEmail = "liam.neeson@parent.com", parentPhone = "+260 966 654321", schoolId = schoolId)))
-            studentIds.add(dao.insertStudent(Student(rollNumber = "RMS1003", name = "Sophia Loren", gradeLevel = "Grade 11", parentEmail = "sophia.loren@parent.com", parentPhone = "+260 955 789012", schoolId = schoolId)))
-            studentIds.add(dao.insertStudent(Student(rollNumber = "RMS1004", name = "Marcus Aurelius", gradeLevel = "Grade 11", parentEmail = "marcus.aurelius@parent.com", parentPhone = "+260 971 456789", schoolId = schoolId)))
+            studentIds.add(dao.insertStudent(Student(rollNumber = "RMS1003", name = "Chipo Banda", gradeLevel = "Grade 5", parentEmail = "chipo.banda@parent.com", parentPhone = "+260 955 789012", schoolId = schoolId)))
+            studentIds.add(dao.insertStudent(Student(rollNumber = "RMS1004", name = "Mwansa Kabwe", gradeLevel = "Grade 1", parentEmail = "mwansa.kabwe@parent.com", parentPhone = "+260 971 456789", schoolId = schoolId)))
             studentIds.add(dao.insertStudent(Student(rollNumber = "RMS1005", name = "Albert Einstein", gradeLevel = "Grade 12", parentEmail = "albert.einstein@parent.com", parentPhone = "+260 965 987654", schoolId = schoolId)))
 
             // 2. Insert standard ECZ Zambian High School Grading scales (1 is best, 9 is fail)
@@ -125,14 +136,25 @@ class SchoolRepository(private val dao: SchoolDao) {
             }
 
             // 3. Insert Subjects
-            val subjects = listOf("Mathematics", "Science", "English Literature", "History", "Physics")
+            val subjects = listOf(
+                "English Language", 
+                "Mathematics", 
+                "Integrated Science", 
+                "Social Studies", 
+                "Creative and Technology Studies (CTS)", 
+                "Zambian Languages", 
+                "Special Paper 1 (SP1)", 
+                "Special Paper 2 (SP2)"
+            )
             val subjectIds = mutableListOf<Long>()
             for (subName in subjects) {
                 subjectIds.add(dao.insertSubject(Subject(name = subName, maxMarks = 100.0, passingMarks = 40.0)))
             }
 
-            // 4. Insert Grade Records (some Midterms & Finals)
+            // 4. Insert Grade Records (some Test 1, Midterms & Finals)
             // Student 1 (Emma Watson) - High Performer
+            dao.insertGrade(GradeRecord(studentId = studentIds[0], subjectId = subjectIds[0], examName = "Test 1", marksObtained = 88.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[0], subjectId = subjectIds[1], examName = "Test 1", marksObtained = 92.0))
             dao.insertGrade(GradeRecord(studentId = studentIds[0], subjectId = subjectIds[0], examName = "Midterm", marksObtained = 98.0)) // Math
             dao.insertGrade(GradeRecord(studentId = studentIds[0], subjectId = subjectIds[1], examName = "Midterm", marksObtained = 94.0)) // Science
             dao.insertGrade(GradeRecord(studentId = studentIds[0], subjectId = subjectIds[2], examName = "Midterm", marksObtained = 95.0)) // English
@@ -158,19 +180,24 @@ class SchoolRepository(private val dao: SchoolDao) {
             dao.insertGrade(GradeRecord(studentId = studentIds[1], subjectId = subjectIds[3], examName = "Final", marksObtained = 68.0))
             dao.insertGrade(GradeRecord(studentId = studentIds[1], subjectId = subjectIds[4], examName = "Final", marksObtained = 70.0))
 
-            // Student 3 (Sophia Loren) - High/Average
-            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[0], examName = "Midterm", marksObtained = 85.0))
-            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[1], examName = "Midterm", marksObtained = 88.0))
-            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[2], examName = "Midterm", marksObtained = 92.0))
-            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[3], examName = "Midterm", marksObtained = 81.0))
-            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[4], examName = "Midterm", marksObtained = 84.0))
+            // Student 3 (Chipo Banda) - Upper Primary (Grade 5)
+            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[0], examName = "Test 1", marksObtained = 48.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[1], examName = "Test 1", marksObtained = 45.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[0], examName = "Midterm", marksObtained = 52.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[1], examName = "Midterm", marksObtained = 50.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[2], examName = "Midterm", marksObtained = 41.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[3], examName = "Midterm", marksObtained = 46.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[0], examName = "Final", marksObtained = 55.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[2], subjectId = subjectIds[1], examName = "Final", marksObtained = 52.0))
 
-            // Student 4 (Marcus Aurelius) - Great in Philosophy/History
-            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[0], examName = "Midterm", marksObtained = 65.0))
-            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[1], examName = "Midterm", marksObtained = 70.0))
-            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[2], examName = "Midterm", marksObtained = 94.0))
-            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[3], examName = "Midterm", marksObtained = 99.0)) // History
-            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[4], examName = "Midterm", marksObtained = 75.0))
+            // Student 4 (Mwansa Kabwe) - Lower Primary (Grade 1)
+            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[0], examName = "Test 1", marksObtained = 78.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[1], examName = "Test 1", marksObtained = 82.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[0], examName = "Midterm", marksObtained = 82.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[1], examName = "Midterm", marksObtained = 85.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[2], examName = "Midterm", marksObtained = 71.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[0], examName = "Final", marksObtained = 85.0))
+            dao.insertGrade(GradeRecord(studentId = studentIds[3], subjectId = subjectIds[1], examName = "Final", marksObtained = 88.0))
 
             // Student 5 (Albert Einstein) - Absolute genius in Physics/Math
             dao.insertGrade(GradeRecord(studentId = studentIds[4], subjectId = subjectIds[0], examName = "Midterm", marksObtained = 100.0)) // Math

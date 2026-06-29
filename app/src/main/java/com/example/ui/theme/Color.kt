@@ -8,7 +8,7 @@ val NatOnPrimary = Color(0xFFFDFCF4)
 val NatPrimaryContainer = Color(0xFFE3E9D2)
 val NatOnPrimaryContainer = Color(0xFF181D0A)
 
-val NatSecondary = Color(0xFF76786A)
+val NatSecondary = Color(0xFF4A4C3E)
 val NatOnSecondary = Color(0xFFFDFCF4)
 val NatSecondaryContainer = Color(0xFFF0F1E4)
 val NatOnSecondaryContainer = Color(0xFF46483C)

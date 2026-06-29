@@ -243,11 +243,12 @@ fun SchoolRmsApp(
 
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Scoring: ${student.name}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
-                    Text("Roll: ${student.rollNumber}", fontSize = 11.sp, color = Color.Gray)
+                    Text("Roll: ${student.rollNumber}", fontSize = 11.sp, color = Color(0xFF4A4C3E))
                     
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(selected = selectedExam == "Test 1", onClick = { selectedExam = "Test 1" }, label = { Text("Test 1") })
                         FilterChip(selected = selectedExam == "Midterm", onClick = { selectedExam = "Midterm" }, label = { Text("Midterm") })
-                        FilterChip(selected = selectedExam == "Final", onClick = { selectedExam = "Final" }, label = { Text("Final") })
+                        FilterChip(selected = selectedExam == "Final", onClick = { selectedExam = "Final" }, label = { Text("End of Term") })
                     }
 
                     if (subjects.isEmpty()) {
@@ -256,28 +257,42 @@ fun SchoolRmsApp(
                         LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
                             items(subjects) { sub ->
                                 val gradeInfo = studentGrades.find { it.subjectId == sub.id }
-                                var scoreTxt by remember(gradeInfo, selectedExam) { mutableStateOf(gradeInfo?.marksObtained?.toString() ?: "") }
+                                var scoreTxt by remember(gradeInfo, selectedExam) { 
+                                    mutableStateOf(
+                                        if (gradeInfo != null) {
+                                            if (gradeInfo.marksObtained < 0.0) "X" else gradeInfo.marksObtained.toString().removeSuffix(".0")
+                                        } else ""
+                                    )
+                                }
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    val maxMarksForStudent = viewModel.getMaxMarksForGrade(student.gradeLevel)
+                                    val maxRawMarks = viewModel.getMaxRawMarksForSubject(student.gradeLevel, sub.name)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(sub.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Text("Max: ${maxMarksForStudent.toInt()}", fontSize = 10.sp, color = Color.Gray)
+                                        if (viewModel.isCategoryB(student.gradeLevel)) {
+                                            Text("Raw Max: ${maxRawMarks.toInt()} (Scales to 150)", fontSize = 10.sp, color = Color.Gray)
+                                        } else {
+                                            Text("Max Marks: ${maxRawMarks.toInt()} (Type 'X' if Absent)", fontSize = 10.sp, color = Color.Gray)
+                                        }
                                     }
                                     OutlinedTextField(
                                         value = scoreTxt,
                                         onValueChange = {
                                             scoreTxt = it
-                                            val marks = it.toDoubleOrNull()
-                                            if (marks != null && marks <= maxMarksForStudent && marks >= 0) {
-                                                viewModel.addORUpdateGrade(student.id, sub.id, selectedExam, marks)
+                                            val cleanInput = it.trim().uppercase()
+                                            if (cleanInput == "X") {
+                                                viewModel.addORUpdateGrade(student.id, sub.id, selectedExam, -1.0)
+                                            } else {
+                                                val marks = it.toDoubleOrNull()
+                                                if (marks != null && marks <= maxRawMarks && marks >= 0) {
+                                                    viewModel.addORUpdateGrade(student.id, sub.id, selectedExam, marks)
+                                                }
                                             }
                                         },
                                         singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         modifier = Modifier.width(80.dp).testTag("score_input_${sub.id}")
                                     )
                                 }
@@ -378,7 +393,7 @@ fun SchoolRmsApp(
                         Column {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("MINISTRY OF EDUCATION", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color.Gray, letterSpacing = 1.sp)
+                                    Text("MINISTRY OF EDUCATION", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF4A4C3E), letterSpacing = 1.sp)
                                     Text(currentSchoolName, fontWeight = FontWeight.Black, fontSize = 16.sp, color = accentColor, textAlign = TextAlign.Center)
                                     Text("SCHOOL REPORT CARD", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.Black, letterSpacing = 0.5.sp)
                                     Text("ECZ Centre ID: $currentCentreCode", fontSize = 9.sp, color = accentColor, fontWeight = FontWeight.SemiBold)
@@ -412,10 +427,8 @@ fun SchoolRmsApp(
                                 Text("Grade", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 9.sp, modifier = Modifier.weight(0.8f), textAlign = TextAlign.Center)
                             }
 
-                            val currentScales = viewModel.gradingScales.collectAsState().value
                             val currentSubjects = viewModel.subjects.collectAsState().value
                             val studentGrades = grades.filter { it.studentId == performance.student.id }
-                            val maxMarksForStudent = viewModel.getMaxMarksForGrade(performance.student.gradeLevel)
 
                             val subjectsScoreUnits = mutableListOf<Double>()
 
@@ -424,15 +437,20 @@ fun SchoolRmsApp(
                                 val midtermGrade = studentGrades.find { it.subjectId == sub.id && it.examName.lowercase() == "midterm" }
                                 val endOfTermGrade = studentGrades.find { it.subjectId == sub.id && (it.examName.lowercase() == "final" || it.examName.lowercase() == "end of term" || it.examName.lowercase() == "final exam") }
                                 
-                                val test1Str = test1Grade?.marksObtained?.toInt()?.toString() ?: "-"
-                                val midtermStr = midtermGrade?.marksObtained?.toInt()?.toString() ?: "-"
-                                val endOfTermStr = endOfTermGrade?.marksObtained?.toInt()?.toString() ?: "-"
+                                val test1Str = if (test1Grade != null) {
+                                    if (test1Grade.marksObtained < 0.0) "X" else test1Grade.marksObtained.toInt().toString()
+                                } else "-"
+                                val midtermStr = if (midtermGrade != null) {
+                                    if (midtermGrade.marksObtained < 0.0) "X" else midtermGrade.marksObtained.toInt().toString()
+                                } else "-"
+                                val endOfTermStr = if (endOfTermGrade != null) {
+                                    if (endOfTermGrade.marksObtained < 0.0) "X" else endOfTermGrade.marksObtained.toInt().toString()
+                                } else "-"
                                 
                                 val latestGrade = endOfTermGrade ?: midtermGrade ?: test1Grade
-                                val pct = if (latestGrade != null && maxMarksForStudent > 0) (latestGrade.marksObtained / maxMarksForStudent) * 100.0 else 0.0
-                                val matchingScale = currentScales.find { pct >= it.minPercentage && pct <= it.maxPercentage }
-                                val letterGradeValue = if (latestGrade != null) (matchingScale?.letter ?: "9") else "-"
-                                val eczScalePoint = matchingScale?.gpaPoints ?: 9.0
+                                val resolved = if (latestGrade != null) viewModel.resolveGradeAndClassification(performance.student.gradeLevel, sub.name, latestGrade.marksObtained) else null
+                                val letterGradeValue = resolved?.letter ?: "-"
+                                val eczScalePoint = resolved?.gpaPoints ?: 9.0
                                 subjectsScoreUnits.add(eczScalePoint)
 
                                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -584,7 +602,7 @@ fun SchoolRmsApp(
                     Text(
                         text = if (isRegisterScreen) "Create a master account for your academic institution." else "Sign in to manage classes, grades and attendance.",
                         fontSize = 11.sp,
-                        color = Color.Gray
+                        color = Color(0xFF4A4C3E)
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -672,7 +690,7 @@ fun SchoolRmsApp(
                                     "School Admin",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (!isTeacherType) MaterialTheme.colorScheme.onPrimary else Color.Gray
+                                    color = if (!isTeacherType) MaterialTheme.colorScheme.onPrimary else Color(0xFF4A4C3E)
                                 )
                             }
                             Box(
@@ -688,7 +706,7 @@ fun SchoolRmsApp(
                                     "Class Teacher",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isTeacherType) MaterialTheme.colorScheme.onPrimary else Color.Gray
+                                    color = if (isTeacherType) MaterialTheme.colorScheme.onPrimary else Color(0xFF4A4C3E)
                                 )
                             }
                         }
@@ -2512,7 +2530,7 @@ fun CustomTemplatesScreen(
             }
         }
 
-        Text("REPORT CARD VISUAL TEMPLATE DESIGN", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.Gray)
+        Text("REPORT CARD VISUAL TEMPLATE DESIGN", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF4A4C3E))
         Spacer(modifier = Modifier.height(6.dp))
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -2553,7 +2571,7 @@ fun CustomTemplatesScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("PRE-SET GRADING RULES", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.Gray)
+            Text("PRE-SET GRADING RULES", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF4A4C3E))
             IconButton(onClick = onAddScale) { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary) }
         }
 
@@ -2573,7 +2591,7 @@ fun CustomTemplatesScreen(
 
         if (viewModel.currentRole == "admin") {
             Spacer(modifier = Modifier.height(20.dp))
-            Text("REGISTERED TEAM OF TEACHERS", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.Gray)
+            Text("REGISTERED TEAM OF TEACHERS", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF4A4C3E))
             Spacer(modifier = Modifier.height(6.dp))
 
             var newTeacherName by remember { mutableStateOf("") }
@@ -2660,13 +2678,13 @@ fun CustomTemplatesScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
             val schoolTeachers = viewModel.teachers.collectAsState().value.filter { it.schoolId == viewModel.loggedInSchoolId }
-            Text("ACTIVE SCHOOL TEACHERS (${schoolTeachers.size})", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Gray)
+            Text("ACTIVE SCHOOL TEACHERS (${schoolTeachers.size})", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF4A4C3E))
             Spacer(modifier = Modifier.height(4.dp))
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     if (schoolTeachers.isEmpty()) {
-                        Text("No teachers registered for your school yet. Create accounts above.", color = Color.Gray, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                        Text("No teachers registered for your school yet. Create accounts above.", color = Color(0xFF4A4C3E), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                     } else {
                         schoolTeachers.forEach { t ->
                             Row(
@@ -2676,7 +2694,7 @@ fun CustomTemplatesScreen(
                             ) {
                                 Column {
                                     Text(t.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text("ID: ${t.employeeId} | Login: ${t.username} | Assigned: ${t.assignedGrade}", fontSize = 11.sp, color = Color.Gray)
+                                    Text("ID: ${t.employeeId} | Login: ${t.username} | Assigned: ${t.assignedGrade}", fontSize = 11.sp, color = Color(0xFF4A4C3E))
                                 }
                                 IconButton(
                                     onClick = { viewModel.deleteTeacherByAdmin(t) },
@@ -2692,19 +2710,19 @@ fun CustomTemplatesScreen(
         } else {
             Spacer(modifier = Modifier.height(20.dp))
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Lock, null, tint = Color.Gray, modifier = Modifier.size(32.dp))
+                    Icon(Icons.Default.Lock, null, tint = Color(0xFF4A4C3E), modifier = Modifier.size(32.dp))
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("Zambian School Administration Lock", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         "Please login as a school administrator to add teachers, manage usernames and passwords, assign grades and class blocks under the Examinations Council of Zambia (ECZ) setup.",
                         fontSize = 11.sp,
-                        color = Color.Gray,
+                        color = Color(0xFF4A4C3E),
                         textAlign = TextAlign.Center,
                         lineHeight = 15.sp
                     )
@@ -3176,7 +3194,7 @@ fun TeacherCommsAndLogsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        val grades = listOf("Grade 10", "Grade 11", "Grade 12")
+                                        val grades = listOf("Baby", "Grade 1", "Grade 5", "Grade 10")
                                         grades.forEach { grd ->
                                             val isSelected = selectedGrade == grd
                                             InputChip(
@@ -3539,7 +3557,7 @@ fun TeacherSummaryDashboard(
                     text = "DASHBOARD ANALYTICS OVERVIEW",
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
-                    color = Color.Gray,
+                    color = Color(0xFF4A4C3E),
                     letterSpacing = 0.5.sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -3617,7 +3635,7 @@ fun SubjectAverageBarChart(subjectAverages: List<Pair<String, Double>>) {
             Text(
                 text = "Average marks percentage across curriculum subjects",
                 fontSize = 10.sp,
-                color = Color.Gray,
+                color = Color(0xFF4A4C3E),
                 modifier = Modifier.padding(bottom = 16.dp)
             )
             
@@ -3628,7 +3646,7 @@ fun SubjectAverageBarChart(subjectAverages: List<Pair<String, Double>>) {
                         .height(180.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("No subject marks found for current class.", fontSize = 11.sp, color = Color.Gray)
+                    Text("No subject marks found for current class.", fontSize = 11.sp, color = Color(0xFF4A4C3E))
                 }
             } else {
                 Canvas(
@@ -3769,7 +3787,7 @@ fun ExamComparisonLineGraph(
             Text(
                 text = "Midterm vs Final examination grade tracking progression",
                 fontSize = 10.sp,
-                color = Color.Gray,
+                color = Color(0xFF4A4C3E),
                 modifier = Modifier.padding(bottom = 16.dp)
             )
             
@@ -3783,7 +3801,7 @@ fun ExamComparisonLineGraph(
                         .height(180.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("No exam scores to compare yet.", fontSize = 11.sp, color = Color.Gray)
+                    Text("No exam scores to compare yet.", fontSize = 11.sp, color = Color(0xFF4A4C3E))
                 }
             } else {
                 Canvas(
