@@ -1,0 +1,6 @@
+{
+  "name": "School RMS",
+  "description": "Automated gradebook, student real-time attendance tracking, customizable grading scale, notifications, and secure verifiable report cards with QR codes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
